@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skybridge — build a bridge, drive the truck across</title>
+<style>
+  :root {
+    --ink: #22303f;
+    --panel: #f4efe4;
+    --accent: #e4572e;
+    --accent2: #5da24a;
+    --line: #d8cdb6;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #2b3a4a; color: var(--ink); font-family: "Trebuchet MS", Verdana, sans-serif; }
+  #app { max-width: 1280px; margin: 0 auto; padding: 10px 12px 16px; }
+  header { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; color: #f4efe4; }
+  header h1 { margin: 0; font-size: 30px; letter-spacing: 1px; }
+  header h1 span { color: #f2a541; }
+  header p { margin: 0; font-size: 14px; opacity: 0.85; }
+  #hud { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
+  .chip { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; font-size: 14px; font-weight: bold; }
+  #mode { background: var(--accent2); color: #fff; }
+  #hint { flex: 1 1 100%; color: #f4efe4; font-size: 13px; min-height: 18px; opacity: 0.9; }
+  #toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 10px; }
+  .tool { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 74px; padding: 8px 6px 6px; border: 2px solid var(--line); border-radius: 10px; background: var(--panel); cursor: pointer; font-family: inherit; color: var(--ink); }
+  .tool:hover { border-color: var(--accent); }
+  .tool.active { border-color: var(--accent); background: #ffe3d6; box-shadow: 0 0 0 2px rgba(228,87,46,0.35); }
+  .t-ico { font-size: 22px; line-height: 1; }
+  .t-name { font-size: 12px; font-weight: bold; }
+  .t-key { font-size: 10px; color: #7a6a55; }
+  #levels { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 10px; }
+  .level-btn, .action-btn { padding: 8px 14px; border-radius: 999px; border: 2px solid var(--line); background: var(--panel); font-family: inherit; font-size: 14px; font-weight: bold; cursor: pointer; color: var(--ink); }
+  .level-btn.active { background: #22303f; color: #f4efe4; border-color: #22303f; }
+  .action-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .action-btn:disabled { opacity: 0.5; cursor: default; }
+  #actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 10px; }
+  #stage { position: relative; width: 100%; }
+  canvas { display: block; width: 100%; height: auto; background: #dceffb; border-radius: 12px; border: 3px solid #1d2b3a; }
+  #result { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: rgba(244,239,228,0.97); border: 3px solid var(--ink); border-radius: 14px; padding: 22px 28px; text-align: center; min-width: 340px; box-shadow: 0 12px 40px rgba(0,0,0,0.45); }
+  #result-title { margin: 0 0 8px; font-size: 30px; }
+  #result-title.good { color: var(--accent2); }
+  #result-title.bad { color: var(--accent); }
+  #result-body { font-size: 15px; line-height: 1.5; }
+  #result .row { margin-top: 14px; display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  footer { color: #b9c6d2; font-size: 12px; margin-top: 10px; line-height: 1.5; }
+  footer b { color: #f4efe4; }
+  @media (max-width: 480px) {
+    header h1 { font-size: 22px; }
+    .tool { min-width: 60px; padding: 6px 4px 4px; }
+    .t-ico { font-size: 18px; }
+    #result { min-width: 0; width: calc(100% - 32px); padding: 16px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>SKY<span>BRIDGE</span></h1>
+    <p>Build a bridge across the chasm. Drive the truck over it. Try not to watch it fall.</p>
+  </header>
+
+  <div id="hud">
+    <span class="chip" id="level-name">1. Meadow Gap</span>
+    <span class="chip" id="budget">$120 left of $120</span>
+    <span class="chip" id="score">Score 0</span>
+    <span class="chip" id="mode">BUILD</span>
+    <span id="hint"></span>
+  </div>
+
+  <div id="toolbar" role="toolbar" aria-label="Build tools"></div>
+  <div id="levels" aria-label="Gaps"></div>
+
+  <div id="actions">
+    <button class="action-btn primary" id="drive-btn">▶ Drive the truck</button>
+    <button class="action-btn" id="clear-btn">Clear parts</button>
+    <button class="action-btn" id="sound-btn">🔊 Sound on</button>
+  </div>
+
+  <div id="stage">
+    <canvas id="scene" width="1280" height="720"></canvas>
+    <div id="result" hidden>
+      <h2 id="result-title"></h2>
+      <div id="result-body"></div>
+      <div class="row">
+        <button class="action-btn primary" id="rebuild-btn">Rebuild bridge</button>
+        <button class="action-btn" id="retry-btn">Retry level</button>
+        <button class="action-btn" id="next-btn">Next gap →</button>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <b>How to play:</b> pick a tool (keys 1–7), drag on the scene to place beams, planks and cables — ends snap
+    to joints and brass anchors. Click to drop blocks, wheels and wrecking balls. Press <b>Space</b> or
+    <b>Drive the truck</b> to test your bridge. <b>R</b> clears the parts. A joint snaps when it is
+    overloaded, so a bad bridge really does collapse. Score: crossing + leftover budget + speed.
+  </footer>
+</div>
+<script src="./vendor/matter.min.js"></script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
